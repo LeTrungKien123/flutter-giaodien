@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
+import '../../services/api_service.dart';
+import '../../services/session.dart';
 import 'edit_profile_screen.dart';
 import '../auth/sign_in_screen.dart';
 
@@ -12,6 +14,44 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _notificationsEnabled = true;
+  String _firstName = 'User';
+  String _lastName = '';
+  String _role = '';
+  String _avatarUrl = 'https://i.pravatar.cc/150?img=11';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfile();
+  }
+
+  Future<void> _loadProfile() async {
+    final userId = Session.currentUserId;
+    if (userId == null) {
+      return;
+    }
+
+    try {
+      final response = await ApiService.getProfile(userId);
+      if (response['success'] == true && mounted) {
+        final data = response['data'] as Map<String, dynamic>?;
+        if (data != null) {
+          setState(() {
+            _firstName = data['firstName'] ?? _firstName;
+            _lastName = data['lastName'] ?? _lastName;
+            _role = data['role'] ?? _role;
+            _avatarUrl =
+                (data['avatarUrl'] != null &&
+                    data['avatarUrl'].toString().isNotEmpty)
+                ? data['avatarUrl'] as String
+                : _avatarUrl;
+          });
+        }
+      }
+    } catch (e) {
+      // Silently handle error during profile load
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -49,28 +89,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 child: Row(
                   children: [
-                    const CircleAvatar(
+                    CircleAvatar(
                       radius: 30,
-                      backgroundImage: NetworkImage(
-                        'https://i.pravatar.cc/150?img=11',
-                      ),
+                      backgroundImage: NetworkImage(_avatarUrl),
                     ),
                     const SizedBox(width: 16),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Tuan Tran',
-                            style: TextStyle(
+                          Text(
+                            '$_firstName $_lastName'.trim(),
+                            style: const TextStyle(
                               color: Colors.white,
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
-                          const Text(
-                            'Guide',
-                            style: TextStyle(
+                          Text(
+                            _role.isNotEmpty ? _role : 'User',
+                            style: const TextStyle(
                               color: Colors.white70,
                               fontSize: 14,
                             ),
@@ -83,12 +121,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (context) => const EditProfileScreen(),
+                            builder: (context) => EditProfileScreen(
+                              firstName: _firstName,
+                              lastName: _lastName,
+                              avatarUrl: _avatarUrl,
+                            ),
                           ),
                         );
                       },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.white.withOpacity(0.2),
+                        backgroundColor: Colors.white.withValues(alpha: 0.2),
                         elevation: 0,
                         padding: const EdgeInsets.symmetric(
                           horizontal: 16,

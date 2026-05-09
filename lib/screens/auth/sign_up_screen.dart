@@ -4,6 +4,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/auth_header.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
+import '../../services/api_service.dart';
 import 'sign_up_step1_screen.dart';
 
 class SignUpScreen extends StatefulWidget {
@@ -15,6 +16,80 @@ class SignUpScreen extends StatefulWidget {
 
 class _SignUpScreenState extends State<SignUpScreen> {
   int _role = 1; // 0 for Traveler, 1 for Guide
+  final TextEditingController _firstNameController = TextEditingController();
+  final TextEditingController _lastNameController = TextEditingController();
+  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
+  final TextEditingController _confirmPasswordController =
+      TextEditingController();
+  bool _loading = false;
+
+  @override
+  void dispose() {
+    _firstNameController.dispose();
+    _lastNameController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    _confirmPasswordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _signUp() async {
+    final firstName = _firstNameController.text.trim();
+    final lastName = _lastNameController.text.trim();
+    final email = _emailController.text.trim();
+    final password = _passwordController.text.trim();
+    final confirmPassword = _confirmPasswordController.text.trim();
+
+    if (firstName.isEmpty ||
+        lastName.isEmpty ||
+        email.isEmpty ||
+        password.isEmpty) {
+      _showMessage('Vui lòng nhập đầy đủ thông tin.');
+      return;
+    }
+
+    if (password.length < 6) {
+      _showMessage('Mật khẩu phải có ít nhất 6 ký tự.');
+      return;
+    }
+
+    if (password != confirmPassword) {
+      _showMessage('Mật khẩu và xác nhận mật khẩu không khớp.');
+      return;
+    }
+
+    setState(() => _loading = true);
+    try {
+      final response = await ApiService.register(
+        firstName: firstName,
+        lastName: lastName,
+        email: email,
+        password: password,
+        role: _role == 1 ? 'guide' : 'traveler',
+      );
+
+      if (response['success'] == true) {
+        if (!mounted) return;
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => const SignUpStep1Screen()),
+        );
+      } else {
+        _showMessage(response['message'] ?? 'Đăng ký thất bại.');
+      }
+    } catch (e) {
+      _showMessage('Lỗi kết nối. Vui lòng thử lại.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -62,33 +137,37 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   ),
                   const SizedBox(height: 24),
                   Row(
-                    children: const [
+                    children: [
                       Expanded(
                         child: CustomTextField(
                           label: 'First Name',
                           hint: 'Tuan',
+                          controller: _firstNameController,
                         ),
                       ),
-                      SizedBox(width: 16),
+                      const SizedBox(width: 16),
                       Expanded(
                         child: CustomTextField(
                           label: 'Last Name',
                           hint: 'Tran',
+                          controller: _lastNameController,
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 16),
-                  const CustomTextField(
+                  CustomTextField(
                     label: 'Email',
                     hint: 'Type email',
                     keyboardType: TextInputType.emailAddress,
+                    controller: _emailController,
                   ),
                   const SizedBox(height: 16),
-                  const CustomTextField(
+                  CustomTextField(
                     label: 'Password',
                     hint: 'Type password',
                     isPassword: true,
+                    controller: _passwordController,
                   ),
                   const Text(
                     'Password has more than 6 letters.',
@@ -98,10 +177,11 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  const CustomTextField(
+                  CustomTextField(
                     label: 'Confirm Password',
                     hint: '••••••',
                     isPassword: true,
+                    controller: _confirmPasswordController,
                   ),
                   const SizedBox(height: 24),
                   Row(
@@ -128,15 +208,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   ),
                   const SizedBox(height: 16),
                   CustomButton(
-                    text: 'SIGN UP',
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const SignUpStep1Screen(),
-                        ),
-                      );
-                    },
+                    text: _loading ? 'Signing up...' : 'SIGN UP',
+                    onPressed: _loading ? () {} : _signUp,
                   ),
                   const SizedBox(height: 24),
                   Row(

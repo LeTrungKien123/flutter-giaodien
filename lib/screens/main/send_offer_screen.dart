@@ -1,9 +1,82 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/custom_button.dart';
+import '../../services/api_service.dart';
+import '../../services/session.dart';
 
-class SendOfferScreen extends StatelessWidget {
-  const SendOfferScreen({super.key});
+class SendOfferScreen extends StatefulWidget {
+  final String tripTitle;
+  final String tripLocation;
+
+  const SendOfferScreen({
+    super.key,
+    required this.tripTitle,
+    required this.tripLocation,
+  });
+
+  @override
+  State<SendOfferScreen> createState() => _SendOfferScreenState();
+}
+
+class _SendOfferScreenState extends State<SendOfferScreen> {
+  final TextEditingController _feeController = TextEditingController();
+  final TextEditingController _offerController = TextEditingController();
+  bool _loading = false;
+
+  @override
+  void dispose() {
+    _feeController.dispose();
+    _offerController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _sendOffer() async {
+    final feeText = _feeController.text.trim();
+    final offerText = _offerController.text.trim();
+    final fee = double.tryParse(feeText);
+
+    if (fee == null || fee <= 0 || offerText.isEmpty) {
+      _showMessage('Vui lòng nhập phí và nội dung offer hợp lệ.');
+      return;
+    }
+
+    setState(() => _loading = true);
+
+    final senderEmail = Session.currentEmail;
+    if (senderEmail == null || senderEmail.isEmpty) {
+      _showMessage('Bạn cần đăng nhập trước khi gửi offer.');
+      setState(() => _loading = false);
+      return;
+    }
+
+    try {
+      final response = await ApiService.sendOffer(
+        senderEmail: senderEmail,
+        fee: fee,
+        offer: offerText,
+        tripTitle: widget.tripTitle,
+        tripLocation: widget.tripLocation,
+      );
+
+      if (response['success'] == true) {
+        if (!mounted) return;
+        _showMessage('Gửi offer thành công.');
+        Navigator.pop(context);
+      } else {
+        _showMessage(response['message'] ?? 'Gửi offer thất bại.');
+      }
+    } catch (e) {
+      _showMessage('Lỗi kết nối. Vui lòng thử lại.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -36,6 +109,23 @@ class SendOfferScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Text(
+                widget.tripTitle,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.textPrimaryColor,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                widget.tripLocation,
+                style: const TextStyle(
+                  fontSize: 14,
+                  color: AppTheme.textSecondaryColor,
+                ),
+              ),
+              const SizedBox(height: 24),
               const Text(
                 'Your Fee',
                 style: TextStyle(
@@ -62,13 +152,14 @@ class SendOfferScreen extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: TextField(
+                      controller: _feeController,
                       decoration: const InputDecoration(
                         hintText: 'Fee',
                         hintStyle: TextStyle(
                           color: AppTheme.textSecondaryColor,
                           fontSize: 16,
                         ),
-                        suffixText: '(\$/hour)',
+                        suffixText: '(/hour)',
                         suffixStyle: TextStyle(
                           color: AppTheme.textPrimaryColor,
                           fontSize: 14,
@@ -107,10 +198,11 @@ class SendOfferScreen extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               TextField(
+                controller: _offerController,
                 maxLines: 6,
                 decoration: InputDecoration(
                   hintText:
-                      'Describe your offer, how you can help Yoo Jin explore Danang city',
+                      'Describe your offer, how you can help ${widget.tripTitle} in ${widget.tripLocation}',
                   hintStyle: const TextStyle(
                     color: AppTheme.textSecondaryColor,
                     fontSize: 14,
@@ -138,10 +230,8 @@ class SendOfferScreen extends StatelessWidget {
               ),
               const SizedBox(height: 48),
               CustomButton(
-                text: 'SEND OFFER',
-                onPressed: () {
-                  Navigator.pop(context); // Go back after sending
-                },
+                text: _loading ? 'SENDING...' : 'SEND OFFER',
+                onPressed: _loading ? () {} : _sendOffer,
               ),
             ],
           ),

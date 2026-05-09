@@ -4,7 +4,32 @@ import '../../widgets/custom_button.dart';
 import 'send_offer_screen.dart';
 
 class TripDetailScreen extends StatelessWidget {
-  const TripDetailScreen({super.key});
+  final String travelerName;
+  final String travelerFrom;
+  final String location;
+  final String date;
+  final String time;
+  final String travelers;
+  final String price;
+  final String imagePath;
+  final String tripTitle;
+  final List<String> languages;
+  final List<String> attractions;
+
+  const TripDetailScreen({
+    super.key,
+    this.travelerName = 'Yoo Jin',
+    this.travelerFrom = 'Seoul, Korea',
+    this.location = 'Danang, Vietnam',
+    this.date = 'Feb 2, 2020',
+    this.time = '8:00 - 10:00',
+    this.travelers = '2',
+    this.price = '\$10/hour',
+    this.imagePath = 'assets/images/yoojin.png',
+    this.tripTitle = 'Finding a Guide',
+    this.languages = const ['Vietnamese', 'Korean'],
+    this.attractions = const ['Dragon Bridge', 'Asia Park', 'My Khe Beach'],
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -45,8 +70,8 @@ class TripDetailScreen extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: Colors.grey[300],
                       shape: BoxShape.circle,
-                      image: const DecorationImage(
-                        image: AssetImage('assets/images/yoojin.png'),
+                      image: DecorationImage(
+                        image: AssetImage(imagePath),
                         fit: BoxFit.cover,
                       ),
                     ),
@@ -55,17 +80,25 @@ class TripDetailScreen extends StatelessWidget {
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      children: const [
+                      children: [
                         Text(
-                          'Yoo Jin',
-                          style: TextStyle(
+                          travelerName,
+                          style: const TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.bold,
                             color: AppTheme.textPrimaryColor,
                           ),
                         ),
-                        SizedBox(height: 4),
+                        const SizedBox(height: 4),
                         Text(
+                          travelerFrom,
+                          style: const TextStyle(
+                            color: AppTheme.textSecondaryColor,
+                            fontSize: 13,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        const Text(
                           'Finding a Guide for the trip in',
                           style: TextStyle(
                             color: AppTheme.textSecondaryColor,
@@ -73,8 +106,8 @@ class TripDetailScreen extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          'Danang, Vietnam',
-                          style: TextStyle(
+                          location,
+                          style: const TextStyle(
                             color: AppTheme.primaryColor,
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
@@ -102,13 +135,13 @@ class TripDetailScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildInfoRow('Date', 'Feb 2, 2020'),
+                    _buildInfoRow('Date', date),
                     const SizedBox(height: 16),
-                    _buildInfoRow('Time', '8:00 - 10:00'),
+                    _buildInfoRow('Time', time),
                     const SizedBox(height: 16),
-                    _buildInfoRow('Number of Travelers', '2'),
+                    _buildInfoRow('Number of Travelers', travelers),
                     const SizedBox(height: 16),
-                    _buildInfoRow('Price', '\$10/hour'),
+                    _buildInfoRow('Price', price),
                     const SizedBox(height: 24),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -128,10 +161,7 @@ class TripDetailScreen extends StatelessWidget {
                           child: Wrap(
                             spacing: 8,
                             runSpacing: 8,
-                            children: [
-                              _buildLanguageChip('Vietnamese'),
-                              _buildLanguageChip('Korean'),
-                            ],
+                            children: [...languages.map(_buildLanguageChip)],
                           ),
                         ),
                       ],
@@ -149,11 +179,7 @@ class TripDetailScreen extends StatelessWidget {
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
-                      children: [
-                        _buildAttractionChip('Dragon Bridge'),
-                        _buildAttractionChip('Asia Park'),
-                        _buildAttractionChip('My Khe Beach'),
-                      ],
+                      children: attractions.map(_buildAttractionChip).toList(),
                     ),
                     const SizedBox(height: 24),
                     const Divider(color: AppTheme.borderLightColor, height: 1),
@@ -213,7 +239,10 @@ class TripDetailScreen extends StatelessWidget {
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (context) => const SendOfferScreen(),
+                  builder: (context) => SendOfferScreen(
+                    tripTitle: tripTitle,
+                    tripLocation: location,
+                  ),
                   fullscreenDialog: true,
                 ),
               );

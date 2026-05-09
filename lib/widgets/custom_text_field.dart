@@ -9,6 +9,8 @@ class CustomTextField extends StatelessWidget {
   final Widget? suffixIcon;
   final Widget? prefixIcon;
   final int maxLines;
+  final TextEditingController? controller;
+  final ValueChanged<String>? onChanged;
 
   const CustomTextField({
     super.key,
@@ -19,6 +21,8 @@ class CustomTextField extends StatelessWidget {
     this.suffixIcon,
     this.prefixIcon,
     this.maxLines = 1,
+    this.controller,
+    this.onChanged,
   });
 
   @override
@@ -35,6 +39,8 @@ class CustomTextField extends StatelessWidget {
           ),
         ),
         TextField(
+          controller: controller,
+          onChanged: onChanged,
           obscureText: isPassword,
           keyboardType: keyboardType,
           maxLines: isPassword ? 1 : maxLines,

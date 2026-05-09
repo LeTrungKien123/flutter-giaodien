@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
+import '../../services/api_service.dart';
+import '../../services/session.dart';
+import 'edit_profile_screen.dart';
 import 'settings_screen.dart';
 import 'my_experiences_screen.dart';
 import 'photo_picker_screen.dart';
@@ -12,8 +15,69 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  bool _isLoading = true;
+  String? _errorMessage;
   String _avatarUrl =
       'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=400';
+  String _firstName = 'User';
+  String _lastName = '';
+  String _role = '';
+  String _bio = '';
+  String _phone = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfile();
+  }
+
+  Future<void> _loadProfile() async {
+    final userId = Session.currentUserId;
+    if (userId == null) {
+      setState(() {
+        _errorMessage = 'Không tìm thấy người dùng. Vui lòng đăng nhập lại.';
+        _isLoading = false;
+      });
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final response = await ApiService.getProfile(userId);
+      if (response['success'] == true) {
+        final data = response['data'] as Map<String, dynamic>?;
+        if (data != null) {
+          setState(() {
+            _firstName = data['firstName'] ?? _firstName;
+            _lastName = data['lastName'] ?? _lastName;
+            _role = data['role'] ?? _role;
+            _bio = data['bio'] ?? '';
+            _phone = data['phone'] ?? '';
+            _avatarUrl =
+                data['avatarUrl'] != null &&
+                    data['avatarUrl'].toString().isNotEmpty
+                ? data['avatarUrl'] as String
+                : _avatarUrl;
+            _isLoading = false;
+          });
+          return;
+        }
+      }
+      setState(() {
+        _errorMessage = response['message'] ?? 'Không thể tải profile.';
+        _isLoading = false;
+      });
+    } catch (error) {
+      setState(() {
+        _errorMessage = 'Lỗi kết nối. Vui lòng thử lại.';
+        _isLoading = false;
+      });
+    }
+  }
 
   Future<void> _pickAvatar() async {
     final String? selectedUrl = await Navigator.push<String>(
@@ -21,15 +85,93 @@ class _ProfileScreenState extends State<ProfileScreen> {
       MaterialPageRoute(builder: (context) => const PhotoPickerScreen()),
     );
 
-    if (selectedUrl != null) {
+    if (selectedUrl == null) return;
+
+    final userId = Session.currentUserId;
+    final token = Session.currentToken;
+    if (userId == null || token == null) {
+      _showMessage('Bạn cần đăng nhập lại để thay đổi ảnh đại diện.');
+      return;
+    }
+
+    try {
+      final response = await ApiService.updateProfile(
+        userId: userId,
+        token: token,
+        avatarUrl: selectedUrl,
+      );
+      if (response['success'] == true) {
+        setState(() {
+          _avatarUrl = selectedUrl;
+        });
+        _showMessage('Ảnh đại diện đã được cập nhật.');
+      } else {
+        _showMessage(response['message'] ?? 'Không thể cập nhật ảnh đại diện.');
+      }
+    } catch (_) {
+      _showMessage('Lỗi kết nối khi cập nhật avatar.');
+    }
+  }
+
+  Future<void> _openEditProfile() async {
+    final result = await Navigator.push<Map<String, dynamic>>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => EditProfileScreen(
+          firstName: _firstName,
+          lastName: _lastName,
+          bio: _bio,
+          phone: _phone,
+          avatarUrl: _avatarUrl,
+        ),
+      ),
+    );
+
+    if (result != null) {
       setState(() {
-        _avatarUrl = selectedUrl;
+        _firstName = result['firstName'] ?? _firstName;
+        _lastName = result['lastName'] ?? _lastName;
+        _bio = result['bio'] ?? _bio;
+        _phone = result['phone'] ?? _phone;
+        if (result['avatarUrl'] != null &&
+            result['avatarUrl'].toString().isNotEmpty) {
+          _avatarUrl = result['avatarUrl'] as String;
+        }
       });
     }
   }
 
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (_isLoading) {
+      return const Scaffold(
+        backgroundColor: Colors.white,
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (_errorMessage != null) {
+      return Scaffold(
+        backgroundColor: Colors.white,
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Text(
+              _errorMessage!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.red, fontSize: 16),
+            ),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: Colors.white,
       body: SingleChildScrollView(
@@ -38,10 +180,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
           children: [
             // Header Section
             SizedBox(
-              height: 244, // 200 (cover) + 44 (half of avatar)
+              height: 244,
               child: Stack(
                 children: [
-                  // Cover Image
                   Container(
                     height: 200,
                     width: double.infinity,
@@ -54,7 +195,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
                   ),
-                  // Settings Icon
                   Positioned(
                     top: 40,
                     right: 16,
@@ -70,7 +210,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       child: Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: Colors.black.withOpacity(0.3),
+                          color: Colors.black.withValues(alpha: 0.3),
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
@@ -81,14 +221,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
                   ),
-                  // Camera Icon (Bottom Right of Cover)
                   Positioned(
                     top: 160,
                     right: 16,
                     child: Container(
                       padding: const EdgeInsets.all(6),
                       decoration: BoxDecoration(
-                        color: Colors.black.withOpacity(0.3),
+                        color: Colors.black.withValues(alpha: 0.3),
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(
@@ -98,7 +237,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
                   ),
-                  // Avatar
                   Positioned(
                     bottom: 0,
                     left: 24,
@@ -156,15 +294,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
             const SizedBox(height: 16),
 
-            // Name and Rating
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Tuan Tran',
-                    style: TextStyle(
+                  Text(
+                    '$_firstName $_lastName',
+                    style: const TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.bold,
                       color: AppTheme.textPrimaryColor,
@@ -194,8 +331,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
             const SizedBox(height: 24),
 
-            // Languages
-            _buildSectionHeader('Languages', onEdit: () {}),
+            _buildSectionHeader('Languages', onEdit: _openEditProfile),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Wrap(
@@ -210,13 +346,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
             const SizedBox(height: 24),
 
-            // Introduction
-            _buildSectionHeader('Introduction', onEdit: () {}),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 24),
+            _buildSectionHeader('Introduction', onEdit: _openEditProfile),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Text(
-                'Lorem Ipsum is simply dummy text of the printing and typesetting industry. Lorem Ipsum has been the industry\'s standard dummy text ever since the 1500s, when an unknown printer took a galley of type and scrambled it to make a type specimen book.',
-                style: TextStyle(
+                _bio.isNotEmpty
+                    ? _bio
+                    : 'Chưa có thông tin giới thiệu. Nhấn biểu tượng sửa để cập nhật.',
+                style: const TextStyle(
                   fontSize: 14,
                   color: AppTheme.textSecondaryColor,
                   height: 1.5,
@@ -226,7 +363,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
             const SizedBox(height: 16),
 
-            // Image/Video Gallery
+            if (_phone.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Text(
+                  'Phone: $_phone',
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: AppTheme.textSecondaryColor,
+                  ),
+                ),
+              ),
+
+            const SizedBox(height: 16),
+
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: ClipRRect(
@@ -243,7 +393,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     Container(
                       height: 180,
                       width: double.infinity,
-                      color: Colors.black.withOpacity(0.2),
+                      color: Colors.black.withValues(alpha: 0.2),
                     ),
                     const Icon(
                       Icons.play_circle_fill,
@@ -257,33 +407,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
             const SizedBox(height: 32),
 
-            // Fee Section
-            _buildSectionHeader('Fee', onEdit: () {}),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Container(
-                decoration: BoxDecoration(
-                  border: Border.all(color: AppTheme.borderLightColor),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Column(
-                  children: [
-                    _buildFeeRow('1 - 3 Travelers', r'$10/hour', isFirst: true),
-                    _buildFeeRow('4 - 6 Travelers', r'$14/hour'),
-                    _buildFeeRow('7 - 9 Travelers', r'$17/hour'),
-                    _buildFeeRow(
-                      '10 - 14 Travelers',
-                      r'$22/hour',
-                      isLast: true,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 32),
-
-            // My Experiences
             _buildSectionHeader(
               'My Experiences',
               showArrow: true,
@@ -323,7 +446,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
             const SizedBox(height: 32),
 
-            // Reviews
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Row(
@@ -421,7 +543,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
-        color: AppTheme.borderLightColor.withOpacity(0.5),
+        color: AppTheme.borderLightColor.withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Text(
@@ -430,44 +552,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
           fontSize: 12,
           color: AppTheme.textSecondaryColor,
         ),
-      ),
-    );
-  }
-
-  Widget _buildFeeRow(
-    String label,
-    String value, {
-    bool isFirst = false,
-    bool isLast = false,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: isLast
-              ? BorderSide.none
-              : const BorderSide(color: AppTheme.borderLightColor),
-        ),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 14,
-              color: AppTheme.textSecondaryColor,
-            ),
-          ),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-              color: AppTheme.textPrimaryColor,
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -487,7 +571,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         border: Border.all(color: AppTheme.borderLightColor),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -519,51 +603,41 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 8),
                 Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Icon(
-                      Icons.location_on,
-                      color: AppTheme.primaryColor,
-                      size: 14,
-                    ),
-                    const SizedBox(width: 4),
                     Text(
                       location,
                       style: const TextStyle(
-                        fontSize: 12,
                         color: AppTheme.textSecondaryColor,
+                        fontSize: 12,
+                      ),
+                    ),
+                    Text(
+                      date,
+                      style: const TextStyle(
+                        color: AppTheme.textSecondaryColor,
+                        fontSize: 12,
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 8),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      date,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppTheme.textSecondaryColor,
-                      ),
+                    const Icon(
+                      Icons.favorite,
+                      color: AppTheme.primaryColor,
+                      size: 14,
                     ),
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.favorite_border,
-                          color: AppTheme.primaryColor,
-                          size: 14,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          likes,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppTheme.textSecondaryColor,
-                          ),
-                        ),
-                      ],
+                    const SizedBox(width: 4),
+                    Text(
+                      likes,
+                      style: const TextStyle(
+                        color: AppTheme.textSecondaryColor,
+                        fontSize: 12,
+                      ),
                     ),
                   ],
                 ),
@@ -579,16 +653,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
     String name,
     int rating,
     String date,
-    String comment,
-    String avatarUrl,
+    String review,
+    String imageUrl,
   ) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          CircleAvatar(backgroundImage: NetworkImage(avatarUrl), radius: 20),
-          const SizedBox(width: 16),
+          CircleAvatar(radius: 24, backgroundImage: NetworkImage(imageUrl)),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -599,8 +672,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     Text(
                       name,
                       style: const TextStyle(
-                        fontWeight: FontWeight.bold,
                         fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.textPrimaryColor,
                       ),
                     ),
                     Text(
@@ -614,22 +688,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 const SizedBox(height: 4),
                 Row(
-                  children: List.generate(5, (index) {
-                    return Icon(
-                      Icons.star,
-                      size: 14,
-                      color: index < rating ? Colors.amber : Colors.grey[300],
-                    );
-                  }),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  comment,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: AppTheme.textSecondaryColor,
-                    height: 1.5,
+                  children: List.generate(
+                    rating,
+                    (index) =>
+                        const Icon(Icons.star, color: Colors.amber, size: 14),
                   ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  review,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppTheme.textSecondaryColor,
+                    height: 1.4,
+                  ),
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),

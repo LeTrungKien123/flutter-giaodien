@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/shared_cards.dart';
-import '../../widgets/filter_bottom_sheet.dart';
+import '../../services/api_service.dart';
+import '../main/trip_detail_screen.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
@@ -13,23 +14,54 @@ class SearchScreen extends StatefulWidget {
 class _SearchScreenState extends State<SearchScreen> {
   final TextEditingController _searchController = TextEditingController();
   bool _hasSearched = false;
+  bool _loading = false;
+  List<dynamic> _guides = [];
+  List<dynamic> _trips = [];
 
   @override
   void initState() {
     super.initState();
     _searchController.text = 'Danang, Vietnam';
     _hasSearched = true;
+    _performSearch('Danang, Vietnam');
     _searchController.addListener(() {
       setState(() {});
     });
   }
 
-  void _performSearch(String query) {
-    if (query.isNotEmpty) {
-      setState(() {
-        _hasSearched = true;
-      });
-      FocusScope.of(context).unfocus(); // Dismiss keyboard
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _performSearch(String query) async {
+    if (query.isEmpty) return;
+
+    setState(() {
+      _hasSearched = true;
+      _loading = true;
+    });
+    FocusScope.of(context).unfocus();
+
+    try {
+      final guidesResult = await ApiService.searchGuides(location: query);
+      final tripsResult = await ApiService.searchTrips(location: query);
+
+      if (mounted) {
+        setState(() {
+          _guides = guidesResult['data'] ?? [];
+          _trips = tripsResult['data'] ?? [];
+          _loading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _loading = false);
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Tìm kiếm lỗi: $e')));
+      }
     }
   }
 
@@ -101,40 +133,15 @@ class _SearchScreenState extends State<SearchScreen> {
                     ),
                   ),
                 ),
-                if (_hasSearched) ...[
-                  const SizedBox(width: 12),
-                  InkWell(
-                    onTap: () {
-                      showModalBottomSheet(
-                        context: context,
-                        isScrollControlled: true,
-                        backgroundColor: Colors.transparent,
-                        builder: (context) => const FilterBottomSheet(),
-                      );
-                    },
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      height: 44,
-                      width: 44,
-                      decoration: BoxDecoration(
-                        border: Border.all(color: AppTheme.borderLightColor),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Icon(
-                        Icons.filter_list,
-                        color: AppTheme.textSecondaryColor,
-                        size: 20,
-                      ),
-                    ),
-                  ),
-                ],
               ],
             ),
           ),
           const SizedBox(height: 24),
           Expanded(
             child: _hasSearched
-                ? _buildSearchResults()
+                ? (_loading
+                      ? const Center(child: CircularProgressIndicator())
+                      : _buildSearchResults())
                 : _buildPopularDestinations(),
           ),
         ],
@@ -198,58 +205,78 @@ class _SearchScreenState extends State<SearchScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildSectionHeader('Finding a Guide', 'SEE MORE'),
-            const SizedBox(height: 12),
-            SharedCards.buildFindingGuideItem(
-              'Yoo Jin',
-              'Korea',
-              'Jan 30, 2020',
-              'Danang, Vietnam',
-              'assets/images/yoojin.png',
-            ),
-            SharedCards.buildFindingGuideItem(
-              'Jon Mark',
-              'Spain',
-              'Jan 30, 2020',
-              'Danang, Vietnam',
-              'assets/images/jonmark.png',
-            ),
-            SharedCards.buildFindingGuideItem(
-              'Lynd Nguyen',
-              'US',
-              'Jan 30, 2020',
-              'Danang, Vietnam',
-              'assets/images/lynd nguyen.png',
-            ),
-            SharedCards.buildFindingGuideItem(
-              'Patrick',
-              'Italy',
-              'Jan 30, 2020',
-              'Danang, Vietnam',
-              'assets/images/patrick.png',
-            ),
-            const SizedBox(height: 32),
-            _buildSectionHeader('Tours in Danang', 'SEE MORE'),
-            const SizedBox(height: 12),
-            SharedCards.buildTourItem(
-              'Da Nang - Ba Na - Hoi An',
-              '3 days',
-              '\$400.00',
-              'assets/images/sunrise.png',
-            ),
-            SharedCards.buildTourItem(
-              'Melbourne - Sydney',
-              '3 days',
-              '\$600.00',
-              'assets/images/sydney.png',
-            ),
-            SharedCards.buildTourItem(
-              'Hanoi - Ha Long Bay',
-              '3 days',
-              '\$300.00',
-              'assets/images/halongbay.png',
-            ),
-            const SizedBox(height: 32),
+            if (_guides.isNotEmpty) ...[
+              _buildSectionHeader(
+                'Finding a Guide (${_guides.length})',
+                'SEE MORE',
+              ),
+              const SizedBox(height: 12),
+              ..._guides.map(
+                (guide) => GestureDetector(
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => TripDetailScreen(
+                        travelerName: guide['first_name'] ?? 'Guide',
+                        travelerFrom: guide['last_name'] ?? '',
+                        location: _searchController.text,
+                        date: 'Available',
+                        tripTitle: 'Finding a Guide',
+                      ),
+                    ),
+                  ),
+                  child: SharedCards.buildFindingGuideItem(
+                    guide['first_name'] ?? 'Guide',
+                    guide['last_name'] ?? '',
+                    'Available',
+                    _searchController.text,
+                    'assets/images/yoojin.png',
+                  ),
+                ),
+              ),
+              const SizedBox(height: 32),
+            ],
+            if (_trips.isNotEmpty) ...[
+              _buildSectionHeader('Tours (${_trips.length})', 'SEE MORE'),
+              const SizedBox(height: 12),
+              ..._trips.map(
+                (trip) => GestureDetector(
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => TripDetailScreen(
+                        travelerName: trip['title'] ?? 'Tour',
+                        travelerFrom: trip['location'] ?? 'Unknown',
+                        location: trip['location'] ?? 'Unknown',
+                        date: trip['duration'] ?? '',
+                        time: trip['duration'] ?? '',
+                        price: '\$${trip['price'] ?? 0}',
+                        tripTitle: trip['title'] ?? 'Tour',
+                        imagePath:
+                            trip['image_url'] ?? 'assets/images/sunrise.png',
+                      ),
+                    ),
+                  ),
+                  child: SharedCards.buildTourItem(
+                    trip['title'] ?? 'Tour',
+                    trip['duration'] ?? '',
+                    '\$${trip['price'] ?? 0}',
+                    trip['image_url'] ?? 'assets/images/sunrise.png',
+                  ),
+                ),
+              ),
+              const SizedBox(height: 32),
+            ],
+            if (_guides.isEmpty && _trips.isEmpty)
+              Center(
+                child: Text(
+                  'Không tìm thấy kết quả cho "${_searchController.text}"',
+                  style: const TextStyle(
+                    color: AppTheme.textSecondaryColor,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
           ],
         ),
       ),

@@ -273,7 +273,7 @@ class ExploreScreen extends StatelessWidget {
           'Patrick',
           'Italy',
           'Jan 30, 2020',
-          'Danang, Vietnam',
+          'Hochiminh, Vietnam',
           'assets/images/patrick.png',
         ),
       ],
@@ -292,7 +292,16 @@ class ExploreScreen extends StatelessWidget {
       onTap: () {
         Navigator.push(
           context,
-          MaterialPageRoute(builder: (context) => const TripDetailScreen()),
+          MaterialPageRoute(
+            builder: (context) => TripDetailScreen(
+              travelerName: name,
+              travelerFrom: from,
+              location: to,
+              date: date,
+              tripTitle: 'Finding a Guide',
+              imagePath: imagePath,
+            ),
+          ),
         );
       },
       child: Container(
@@ -460,7 +469,16 @@ class ExploreScreen extends StatelessWidget {
       onTap: () {
         Navigator.push(
           context,
-          MaterialPageRoute(builder: (context) => const TripDetailScreen()),
+          MaterialPageRoute(
+            builder: (context) => TripDetailScreen(
+              travelerName: name,
+              travelerFrom: location,
+              location: location,
+              date: 'Available',
+              tripTitle: name,
+              imagePath: imagePath,
+            ),
+          ),
         );
       },
       child: Container(
@@ -560,7 +578,16 @@ class ExploreScreen extends StatelessWidget {
       onTap: () {
         Navigator.push(
           context,
-          MaterialPageRoute(builder: (context) => const TripDetailScreen()),
+          MaterialPageRoute(
+            builder: (context) => TripDetailScreen(
+              travelerName: guideName,
+              travelerFrom: location,
+              location: location,
+              date: 'Available',
+              tripTitle: title,
+              imagePath: backgroundImagePath,
+            ),
+          ),
         );
       },
       child: Column(
@@ -700,7 +727,18 @@ class ExploreScreen extends StatelessWidget {
       onTap: () {
         Navigator.push(
           context,
-          MaterialPageRoute(builder: (context) => const TripDetailScreen()),
+          MaterialPageRoute(
+            builder: (context) => TripDetailScreen(
+              travelerName: title,
+              travelerFrom: duration,
+              location: title,
+              date: duration,
+              time: duration,
+              price: price,
+              tripTitle: title,
+              imagePath: imagePath,
+            ),
+          ),
         );
       },
       child: Container(

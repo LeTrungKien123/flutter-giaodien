@@ -4,11 +4,67 @@ import '../../theme/app_theme.dart';
 import '../../widgets/auth_header.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
+import '../../services/api_service.dart';
+import '../../services/session.dart';
 import 'sign_up_screen.dart';
 import '../main/main_screen.dart';
 
-class SignInScreen extends StatelessWidget {
+class SignInScreen extends StatefulWidget {
   const SignInScreen({super.key});
+
+  @override
+  State<SignInScreen> createState() => _SignInScreenState();
+}
+
+class _SignInScreenState extends State<SignInScreen> {
+  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
+  bool _loading = false;
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _signIn() async {
+    setState(() => _loading = true);
+    try {
+      final response = await ApiService.login(
+        email: _emailController.text.trim(),
+        password: _passwordController.text.trim(),
+      );
+
+      if (response['success'] == true) {
+        Session.currentEmail =
+            response['data']?['email'] ?? _emailController.text.trim();
+        final dynamic userIdValue = response['data']?['id'];
+        Session.currentUserId = userIdValue is int
+            ? userIdValue
+            : int.tryParse('$userIdValue');
+        Session.currentToken = response['data']?['token'] as String?;
+        if (!mounted) return;
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (context) => const MainScreen()),
+          (route) => false,
+        );
+      } else {
+        _showMessage(response['message'] ?? 'Đăng nhập thất bại.');
+      }
+    } catch (e) {
+      _showMessage('Lỗi kết nối. Vui lòng thử lại.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -30,23 +86,25 @@ class SignInScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'Welcome back, Tuan Tran',
+                    'Welcome ',
                     style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                       color: AppTheme.primaryColor,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
                   const SizedBox(height: 32),
-                  const CustomTextField(
+                  CustomTextField(
                     label: 'Email',
-                    hint: 'tuan.tran@gmail.com',
+                    hint: 'xxxxxxx@gmail.com',
                     keyboardType: TextInputType.emailAddress,
+                    controller: _emailController,
                   ),
                   const SizedBox(height: 16),
-                  const CustomTextField(
+                  CustomTextField(
                     label: 'Password',
                     hint: '••••••',
                     isPassword: true,
+                    controller: _passwordController,
                   ),
                   const SizedBox(height: 16),
                   Row(
@@ -71,16 +129,8 @@ class SignInScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 24),
                   CustomButton(
-                    text: 'SIGN IN',
-                    onPressed: () {
-                      Navigator.pushAndRemoveUntil(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const MainScreen(),
-                        ),
-                        (route) => false,
-                      );
-                    },
+                    text: _loading ? 'Signing in...' : 'SIGN IN',
+                    onPressed: _loading ? () {} : _signIn,
                   ),
                   const SizedBox(height: 24),
                   const Center(
@@ -103,7 +153,7 @@ class SignInScreen extends StatelessWidget {
                       ),
                       const SizedBox(width: 16),
                       _buildSocialBtn(
-                        icon: FontAwesomeIcons.solidComment, // Kakao
+                        icon: FontAwesomeIcons.solidComment,
                         color: AppTheme.kakaoColor,
                         iconColor: AppTheme.textPrimaryColor,
                         onPressed: () {},
