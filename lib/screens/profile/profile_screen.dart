@@ -6,6 +6,7 @@ import 'edit_profile_screen.dart';
 import 'settings_screen.dart';
 import 'my_experiences_screen.dart';
 import 'photo_picker_screen.dart';
+import 'my_offers_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -210,7 +211,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       child: Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.3),
+                          color: Colors.black.withOpacity(0.3),
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
@@ -227,7 +228,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     child: Container(
                       padding: const EdgeInsets.all(6),
                       decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.3),
+                        color: Colors.black.withOpacity(0.3),
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(
@@ -393,7 +394,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     Container(
                       height: 180,
                       width: double.infinity,
-                      color: Colors.black.withValues(alpha: 0.2),
+                      color: Colors.black.withOpacity(0.2),
                     ),
                     const Icon(
                       Icons.play_circle_fill,
@@ -442,6 +443,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   const SizedBox(width: 24),
                 ],
               ),
+            ),
+
+            const SizedBox(height: 32),
+
+            _buildSectionHeader(
+              'My Offers',
+              showArrow: true,
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const MyOffersScreen(),
+                  ),
+                );
+              },
             ),
 
             const SizedBox(height: 32),
@@ -543,7 +559,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
-        color: AppTheme.borderLightColor.withValues(alpha: 0.5),
+        color: AppTheme.borderLightColor.withOpacity(0.5),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Text(
@@ -571,7 +587,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         border: Border.all(color: AppTheme.borderLightColor),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
+            color: Colors.black.withOpacity(0.05),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),

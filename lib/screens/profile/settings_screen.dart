@@ -130,7 +130,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         );
                       },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.white.withValues(alpha: 0.2),
+                        backgroundColor: Colors.white.withOpacity(0.2),
                         elevation: 0,
                         padding: const EdgeInsets.symmetric(
                           horizontal: 16,

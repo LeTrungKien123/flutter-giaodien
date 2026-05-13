@@ -43,6 +43,7 @@ class _SignInScreenState extends State<SignInScreen> {
         Session.currentUserId = userIdValue is int
             ? userIdValue
             : int.tryParse('$userIdValue');
+        Session.currentRole = response['data']?['role'] as String?;
         Session.currentToken = response['data']?['token'] as String?;
         if (!mounted) return;
         Navigator.pushAndRemoveUntil(
@@ -95,14 +96,14 @@ class _SignInScreenState extends State<SignInScreen> {
                   const SizedBox(height: 32),
                   CustomTextField(
                     label: 'Email',
-                    hint: 'xxxxxxx@gmail.com',
+                    hint: 'Enter your email',
                     keyboardType: TextInputType.emailAddress,
                     controller: _emailController,
                   ),
                   const SizedBox(height: 16),
                   CustomTextField(
                     label: 'Password',
-                    hint: '••••••',
+                    hint: 'Enter your password',
                     isPassword: true,
                     controller: _passwordController,
                   ),

@@ -35,7 +35,7 @@ router.post('/send-offer', async (req, res) => {
     console.error('Send offer error:', error);
     return res.status(500).json({
       success: false,
-      message: 'Lỗi server khi gửi offer.',
+      message: 'Lỗi server khi gửi offer: ' + error.message,
     });
   }
 });

@@ -5,6 +5,9 @@ const authRoutes = require('./routes/auth');
 const offerRoutes = require('./routes/offers');
 const searchRoutes = require('./routes/search');
 const profileRoutes = require('./routes/profile');
+const messageRoutes = require('./routes/messages');
+const tripsRoutes = require('./routes/trips');
+const notificationsRoutes = require('./routes/notifications');
 
 const app = express();
 const port = process.env.PORT || 3036;
@@ -29,6 +32,9 @@ app.use('/api', authRoutes);
 app.use('/api', offerRoutes);
 app.use('/api', searchRoutes);
 app.use('/api', profileRoutes);
+app.use('/api', messageRoutes);
+app.use('/api', tripsRoutes);
+app.use('/api', notificationsRoutes);
 
 const server = app.listen(port, () => {
   console.log(`Server is running on http://localhost:${port}`);

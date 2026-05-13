@@ -5,6 +5,8 @@ import '../trips/my_trips_screen.dart';
 import '../profile/profile_screen.dart';
 import '../chat/chat_screen.dart';
 import 'notifications_screen.dart';
+import '../../services/api_service.dart';
+import '../../services/session.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -23,6 +25,35 @@ class _MainScreenState extends State<MainScreen> {
     const NotificationsScreen(),
     const ProfileScreen(),
   ];
+
+  int _unreadNotifications = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchUnreadCount();
+  }
+
+  Future<void> _fetchUnreadCount() async {
+    if (Session.currentToken != null) {
+      final count = await ApiService.getUnreadNotificationCount(Session.currentToken!);
+      if (mounted) {
+        setState(() {
+          _unreadNotifications = count;
+        });
+      }
+    }
+  }
+
+  void _onTabTapped(int index) {
+    setState(() {
+      _currentIndex = index;
+    });
+    if (index == 3) {
+      // If tapped on notifications tab, refresh the count
+      _fetchUnreadCount();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -47,11 +78,7 @@ class _MainScreenState extends State<MainScreen> {
           showSelectedLabels: true,
           showUnselectedLabels: false,
           currentIndex: _currentIndex,
-          onTap: (index) {
-            setState(() {
-              _currentIndex = index;
-            });
-          },
+          onTap: _onTabTapped,
           items: [
             const BottomNavigationBarItem(
               icon: Icon(Icons.explore_outlined),
@@ -72,59 +99,61 @@ class _MainScreenState extends State<MainScreen> {
               icon: Stack(
                 children: [
                   const Icon(Icons.notifications_none),
-                  Positioned(
-                    right: 0,
-                    top: 0,
-                    child: Container(
-                      padding: const EdgeInsets.all(2),
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFE54141),
-                        shape: BoxShape.circle,
-                      ),
-                      constraints: const BoxConstraints(
-                        minWidth: 14,
-                        minHeight: 14,
-                      ),
-                      child: const Text(
-                        '2',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 8,
-                          fontWeight: FontWeight.bold,
+                  if (_unreadNotifications > 0)
+                    Positioned(
+                      right: 0,
+                      top: 0,
+                      child: Container(
+                        padding: const EdgeInsets.all(2),
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFE54141),
+                          shape: BoxShape.circle,
                         ),
-                        textAlign: TextAlign.center,
+                        constraints: const BoxConstraints(
+                          minWidth: 14,
+                          minHeight: 14,
+                        ),
+                        child: Text(
+                          _unreadNotifications > 99 ? '99+' : '$_unreadNotifications',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 8,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
                       ),
                     ),
-                  ),
                 ],
               ),
               activeIcon: Stack(
                 children: [
                   const Icon(Icons.notifications),
-                  Positioned(
-                    right: 0,
-                    top: 0,
-                    child: Container(
-                      padding: const EdgeInsets.all(2),
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFE54141),
-                        shape: BoxShape.circle,
-                      ),
-                      constraints: const BoxConstraints(
-                        minWidth: 14,
-                        minHeight: 14,
-                      ),
-                      child: const Text(
-                        '2',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 8,
-                          fontWeight: FontWeight.bold,
+                  if (_unreadNotifications > 0)
+                    Positioned(
+                      right: 0,
+                      top: 0,
+                      child: Container(
+                        padding: const EdgeInsets.all(2),
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFE54141),
+                          shape: BoxShape.circle,
                         ),
-                        textAlign: TextAlign.center,
+                        constraints: const BoxConstraints(
+                          minWidth: 14,
+                          minHeight: 14,
+                        ),
+                        child: Text(
+                          _unreadNotifications > 99 ? '99+' : '$_unreadNotifications',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 8,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
                       ),
                     ),
-                  ),
                 ],
               ),
               label: 'Notifications',

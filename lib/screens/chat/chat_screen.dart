@@ -1,40 +1,92 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
+import '../../services/api_service.dart';
+import '../../services/session.dart';
 import 'chat_detail_screen.dart';
 
-class ChatScreen extends StatelessWidget {
+class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    // Mock chat data
-    final List<Map<String, dynamic>> chats = [
-      {
-        'name': 'Yoo Jin',
-        'message': 'It\'s a beautiful place',
-        'time': '', // unread has no time in this mock, but let's say empty
-        'unread': 2,
-        'avatar':
-            'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?q=80&w=200&auto=format&fit=crop',
-      },
-      {
-        'name': 'Jonathan P',
-        'message': 'We can start at 8am',
-        'time': '10:30 AM',
-        'unread': 0,
-        'avatar':
-            'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?q=80&w=200&auto=format&fit=crop',
-      },
-      {
-        'name': 'Myung Dae',
-        'message': 'See you tomorrow',
-        'time': '11:30 AM',
-        'unread': 0,
-        'avatar':
-            'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=200&auto=format&fit=crop',
-      },
-    ];
+  State<ChatScreen> createState() => _ChatScreenState();
+}
 
+class _ChatScreenState extends State<ChatScreen> {
+  List<Map<String, dynamic>> _conversations = [];
+  bool _isLoading = true;
+  String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadConversations();
+  }
+
+  Future<void> _loadConversations() async {
+    if (Session.currentUserId == null) {
+      setState(() {
+        _isLoading = false;
+        _errorMessage = 'Vui lòng đăng nhập lại.';
+      });
+      return;
+    }
+
+    try {
+      final response = await ApiService.getConversations(
+        Session.currentUserId!,
+      );
+      if (response['success'] == true) {
+        setState(() {
+          _conversations = List<Map<String, dynamic>>.from(response['data']);
+          _isLoading = false;
+        });
+      } else {
+        setState(() {
+          _errorMessage = response['message'] ?? 'Không thể tải conversations.';
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      setState(() {
+        _errorMessage = 'Lỗi kết nối. Vui lòng thử lại.';
+        _isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _createSampleChat() async {
+    if (Session.currentUserId == null) return;
+
+    final partnerId = Session.currentUserId == 2 ? 1 : 2;
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final response = await ApiService.sendMessage(
+        senderId: Session.currentUserId!,
+        receiverId: partnerId,
+        message: 'Xin chào! Bắt đầu chat thử.',
+      );
+      if (response['success'] == true) {
+        await _loadConversations();
+      } else {
+        setState(() {
+          _errorMessage = response['message'] ?? 'Không thể tạo chat mẫu.';
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      setState(() {
+        _errorMessage = 'Lỗi kết nối. Vui lòng thử lại.';
+        _isLoading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
       body: Column(
@@ -141,77 +193,123 @@ class ChatScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
 
-                  // Chat List
+                  // Content
                   Expanded(
-                    child: ListView.separated(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 8,
-                      ),
-                      itemCount: chats.length,
-                      separatorBuilder: (context, index) =>
-                          const Divider(color: AppTheme.borderLightColor),
-                      itemBuilder: (context, index) {
-                        final chat = chats[index];
-                        return ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: CircleAvatar(
-                            radius: 24,
-                            backgroundImage: NetworkImage(chat['avatar']),
-                          ),
-                          title: Text(
-                            chat['name'],
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                            ),
-                          ),
-                          subtitle: Text(
-                            chat['message'],
-                            style: const TextStyle(
-                              color: AppTheme.textSecondaryColor,
-                              fontSize: 14,
-                            ),
-                          ),
-                          trailing: chat['unread'] > 0
-                              ? Container(
-                                  width: 20,
-                                  height: 20,
-                                  alignment: Alignment.center,
-                                  decoration: const BoxDecoration(
-                                    color: Color(0xFFE54141),
-                                    shape: BoxShape.circle,
+                    child: _isLoading
+                        ? const Center(child: CircularProgressIndicator())
+                        : _errorMessage != null
+                        ? Center(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  _errorMessage!,
+                                  style: const TextStyle(
+                                    color: AppTheme.textSecondaryColor,
                                   ),
-                                  child: Text(
-                                    chat['unread'].toString(),
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.bold,
-                                    ),
+                                ),
+                                const SizedBox(height: 16),
+                                ElevatedButton(
+                                  onPressed: _loadConversations,
+                                  child: const Text('Thử lại'),
+                                ),
+                              ],
+                            ),
+                          )
+                        : _conversations.isEmpty
+                        ? Center(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Text(
+                                  'Chưa có cuộc trò chuyện nào.',
+                                  style: TextStyle(
+                                    color: AppTheme.textSecondaryColor,
                                   ),
-                                )
-                              : Text(
-                                  chat['time'],
+                                ),
+                                const SizedBox(height: 12),
+                                ElevatedButton(
+                                  onPressed: _createSampleChat,
+                                  child: const Text('Tạo chat mẫu'),
+                                ),
+                              ],
+                            ),
+                          )
+                        : ListView.separated(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 8,
+                            ),
+                            itemCount: _conversations.length,
+                            separatorBuilder: (context, index) =>
+                                const Divider(color: AppTheme.borderLightColor),
+                            itemBuilder: (context, index) {
+                              final conversation = _conversations[index];
+                              return ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                leading: CircleAvatar(
+                                  radius: 24,
+                                  backgroundImage:
+                                      conversation['partnerAvatarUrl'] != null
+                                      ? NetworkImage(
+                                          conversation['partnerAvatarUrl'],
+                                        )
+                                      : null,
+                                  child:
+                                      conversation['partnerAvatarUrl'] == null
+                                      ? Text(
+                                          conversation['partnerFirstName'][0]
+                                              .toUpperCase(),
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        )
+                                      : null,
+                                ),
+                                title: Text(
+                                  '${conversation['partnerFirstName']} ${conversation['partnerLastName']}',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 16,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  conversation['lastMessage'] ??
+                                      'Chưa có tin nhắn',
+                                  style: const TextStyle(
+                                    color: AppTheme.textSecondaryColor,
+                                    fontSize: 14,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                trailing: Text(
+                                  _formatTime(conversation['updatedAt']),
                                   style: const TextStyle(
                                     color: AppTheme.textSecondaryColor,
                                     fontSize: 12,
                                   ),
                                 ),
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => ChatDetailScreen(
-                                  name: chat['name'],
-                                  avatarUrl: chat['avatar'],
-                                ),
-                              ),
-                            );
-                          },
-                        );
-                      },
-                    ),
+                                onTap: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) => ChatDetailScreen(
+                                        conversationId:
+                                            conversation['conversationId'],
+                                        partnerName:
+                                            '${conversation['partnerFirstName']} ${conversation['partnerLastName']}',
+                                        partnerAvatarUrl:
+                                            conversation['partnerAvatarUrl'],
+                                        partnerId: conversation['partnerId'],
+                                      ),
+                                    ),
+                                  );
+                                },
+                              );
+                            },
+                          ),
                   ),
                 ],
               ),
@@ -220,5 +318,26 @@ class ChatScreen extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  String _formatTime(String? dateTimeString) {
+    if (dateTimeString == null) return '';
+    try {
+      final dateTime = DateTime.parse(dateTimeString);
+      final now = DateTime.now();
+      final difference = now.difference(dateTime);
+
+      if (difference.inDays > 0) {
+        return '${difference.inDays}d';
+      } else if (difference.inHours > 0) {
+        return '${difference.inHours}h';
+      } else if (difference.inMinutes > 0) {
+        return '${difference.inMinutes}m';
+      } else {
+        return 'now';
+      }
+    } catch (e) {
+      return '';
+    }
   }
 }

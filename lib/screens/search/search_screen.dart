@@ -23,7 +23,11 @@ class _SearchScreenState extends State<SearchScreen> {
     super.initState();
     _searchController.text = 'Danang, Vietnam';
     _hasSearched = true;
-    _performSearch('Danang, Vietnam');
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _performSearch('Danang, Vietnam');
+      }
+    });
     _searchController.addListener(() {
       setState(() {});
     });
